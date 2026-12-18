@@ -1,0 +1,49 @@
+Method:
+1. Open the chart page in a browser and note the assignment ID.
+2. The exact value for each date is shown as an image after clicking the date button (bars are rounded and not exact).
+3. Run the DevTools console script below. It switches Week 1 and Week 2, clicks D01-D12, copies each value image, and shows all 12 on one overlay.
+4. Read the digits from the overlay (vision model or by eye) and write them into report.json as whole-dollar integers.
+5. Commit report.json, README.md and extract.txt in one commit to a public repo and submit the permalink with the full commit SHA.
+
+Script:
+(async () => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const sel = document.querySelector('select');
+  const cells = [];
+  for (const opt of [...sel.options]) {
+    sel.value = opt.value;
+    sel.dispatchEvent(new Event('input', {bubbles:true}));
+    sel.dispatchEvent(new Event('change', {bubbles:true}));
+    await sleep(500);
+    const btns = [...document.querySelectorAll('button')]
+      .filter(b => /^D\d\d$/.test(b.textContent.trim()));
+    for (const b of btns) {
+      b.click();
+      await sleep(350);
+      const label = [...document.querySelectorAll('*')].find(e =>
+        e.children.length <= 1 && /^D\d\d\s*·\s*USD/.test(e.textContent.trim()));
+      const media = [...document.querySelectorAll('img,canvas')].find(m =>
+        label && (label.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING)
+        || (label && label.contains(m)));
+      let copy = null;
+      if (media && media.tagName === 'IMG') {
+        copy = new Image(); copy.src = media.src;
+      } else if (media) {
+        copy = document.createElement('canvas');
+        copy.width = media.width; copy.height = media.height;
+        copy.getContext('2d').drawImage(media, 0, 0);
+      }
+      cells.push([b.textContent.trim(), copy]);
+    }
+  }
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#fff;color:#000;' +
+    'display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:16px;overflow:auto;font:20px sans-serif';
+  for (const [name, el] of cells) {
+    const d = document.createElement('div');
+    d.textContent = name + ' ';
+    if (el) { el.style.height = '70px'; d.appendChild(el); } else d.textContent += '(not found)';
+    box.appendChild(d);
+  }
+  document.body.appendChild(box);
+})();
